@@ -1,0 +1,76 @@
+name: Deploy
+# Every push to main deploys backend (SAM) + frontend (Amplify).
+# Both steps are idempotent: re-running with no changes is a no-op-ish
+# redeploy of the same stack/app. One-time setup: scripts/bootstrap-aws.sh
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # OIDC to AWS, no stored access keys
+  contents: read
+
+env:
+  AWS_REGION: us-east-1
+  STACK_NAME: good-guy
+  AMPLIFY_APP_NAME: good-guy-dot-com
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: aws-actions/setup-sam@v2
+
+      - name: Deploy backend (SAM)
+        working-directory: infra
+        run: |
+          sam build
+          sam deploy \
+            --stack-name "$STACK_NAME" \
+            --region "$AWS_REGION" \
+            --capabilities CAPABILITY_IAM \
+            --resolve-s3 \
+            --no-confirm-changeset \
+            --no-fail-on-empty-changeset \
+            --parameter-overrides \
+              SearchProvider="${{ vars.SEARCH_PROVIDER }}" \
+              SearchApiKey="${{ secrets.SEARCH_API_KEY }}" \
+              AnthropicApiKey="${{ secrets.ANTHROPIC_API_KEY }}"
+
+      - name: Get API URL
+        id: api
+        run: |
+          URL=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
+            --query "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue" --output text)
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "API: $URL"
+
+      - name: Point frontend at the API
+        run: |
+          sed -i "s|https://REPLACE-ME.execute-api.us-east-1.amazonaws.com|${{ steps.api.outputs.url }}|" frontend/src/app.js
+
+      - name: Deploy frontend (Amplify, manual zip deploy)
+        run: |
+          APP_ID=$(aws amplify list-apps \
+            --query "apps[?name=='$AMPLIFY_APP_NAME'].appId | [0]" --output text)
+          if [ "$APP_ID" = "None" ] || [ -z "$APP_ID" ]; then
+            APP_ID=$(aws amplify create-app --name "$AMPLIFY_APP_NAME" \
+              --query "app.appId" --output text)
+            aws amplify create-branch --app-id "$APP_ID" --branch-name main
+          fi
+          (cd frontend && zip -qr ../site.zip .)
+          UPLOAD=$(aws amplify create-deployment --app-id "$APP_ID" --branch-name main)
+          ZIP_URL=$(echo "$UPLOAD" | python3 -c "import sys,json;print(json.load(sys.stdin)['zipUploadUrl'])")
+          JOB_ID=$(echo "$UPLOAD" | python3 -c "import sys,json;print(json.load(sys.stdin)['jobId'])")
+          curl -s -T site.zip "$ZIP_URL"
+          aws amplify start-deployment --app-id "$APP_ID" --branch-name main --job-id "$JOB_ID"
+          echo "Site: https://main.$APP_ID.amplifyapp.com"
