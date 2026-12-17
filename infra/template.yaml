@@ -1,0 +1,81 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: good-guy.com — API, research worker, and job store
+
+Parameters:
+  SearchProvider:
+    Type: String
+    Default: ""
+    Description: tavily or brave (blank = demo mode)
+  SearchApiKey:
+    Type: String
+    Default: ""
+    NoEcho: true
+  AnthropicApiKey:
+    Type: String
+    Default: ""
+    NoEcho: true
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Timeout: 60
+    MemorySize: 512
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref JobsTable
+        SEARCH_PROVIDER: !Ref SearchProvider
+        SEARCH_API_KEY: !Ref SearchApiKey
+        ANTHROPIC_API_KEY: !Ref AnthropicApiKey
+
+Resources:
+  JobsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: id, AttributeType: S }
+      KeySchema:
+        - { AttributeName: id, KeyType: HASH }
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: src/handler.api
+      Environment:
+        Variables:
+          WORKER_FUNCTION_NAME: !Ref WorkerFunction
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref JobsTable }
+        - Statement:
+            - Effect: Allow
+              Action: lambda:InvokeFunction
+              Resource: !GetAtt WorkerFunction.Arn
+      Events:
+        Categories:
+          Type: HttpApi
+          Properties: { Path: /categories, Method: GET }
+        CreateEvaluation:
+          Type: HttpApi
+          Properties: { Path: /evaluations, Method: POST }
+        GetEvaluation:
+          Type: HttpApi
+          Properties: { Path: /evaluations/{id}, Method: GET }
+
+  WorkerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: src/handler.worker
+      Timeout: 300
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref JobsTable }
+
+Outputs:
+  ApiUrl:
+    Description: Put this in frontend/src/app.js (API_URL)
+    Value: !Sub "https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com"

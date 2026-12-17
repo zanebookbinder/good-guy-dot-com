@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>good-guy.com — is he a good guy?</title>
+  <link rel="stylesheet" href="src/styles.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>good-guy<span>.com</span></h1>
+      <p>Pick what makes someone likable <em>to you</em>. Then we go check.</p>
+    </header>
+
+    <section id="picker">
+      <h2>1. What do you judge people on?</h2>
+      <div id="categories"></div>
+      <h2>2. Who are we checking?</h2>
+      <form id="search-form">
+        <input id="person" type="text" placeholder="e.g. Keanu Reeves" autocomplete="off" required>
+        <button type="submit">Investigate</button>
+      </form>
+      <p id="error" role="alert"></p>
+    </section>
+
+    <section id="report" hidden>
+      <h2 id="report-title"></h2>
+      <div id="overall"></div>
+      <div id="breakdown"></div>
+      <p class="fine-print">Scores are built from public reporting and linked sources.
+      It's a vibe check with receipts, not a court verdict.</p>
+      <button id="again" type="button">Check someone else</button>
+    </section>
+  </main>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

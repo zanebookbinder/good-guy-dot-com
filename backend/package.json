@@ -1,0 +1,7 @@
+{
+  "name": "good-guy-backend",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "node dev-server.mjs", "test": "node --test" },
+  "engines": { "node": ">=20" }
+}
