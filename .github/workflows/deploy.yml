@@ -18,6 +18,8 @@ env:
 
 jobs:
   deploy:
+    # Skip (don't fail + email) until scripts/bootstrap-aws.sh has set the role.
+    if: ${{ vars.AWS_DEPLOY_ROLE_ARN != '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
