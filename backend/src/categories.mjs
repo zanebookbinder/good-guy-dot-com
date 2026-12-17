@@ -19,7 +19,11 @@ export const CATEGORIES = [
     queries: ["{name} work ethic preparation", "{name} lazy unprofessional set", "{name} dedicated craft"] },
   { id: "environment", label: "Environment", blurb: "Private jets vs. actually walking the walk",
     queries: ["{name} climate environment activism", "{name} private jet emissions", "{name} sustainability"] },
-  { id: "comebacks", label: "Grace under pressure", blurb: "How they handle criticism, failure, and bad press",
-    queries: ["{name} responds to criticism", "{name} handles backlash", "{name} meltdown public"] },
+  { id: "politics", label: "Politics", blurb: "What they stand for, who they endorse, who they donate to",
+    queries: ["{name} political views endorses", "{name} political donations candidate", "{name} speaks out politics"] },
+  { id: "legal-trouble", label: "Legal trouble", blurb: "Arrests, lawsuits, settlements, allegations",
+    queries: ["{name} arrested charged lawsuit", "{name} sued settlement court", "{name} allegations investigation"] },
+  { id: "scandals", label: "Scandals", blurb: "The controversies that follow them around",
+    queries: ["{name} scandal controversy backlash", "{name} cancelled criticism", "{name} offensive remarks apology"] },
 ];
 export const categoryById = (id) => CATEGORIES.find((c) => c.id === id);

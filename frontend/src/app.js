@@ -13,7 +13,9 @@ const CATEGORIES = [
   ["family", "Family & friends", "What the people closest to them say"],
   ["work-ethic", "Work ethic", "Shows up prepared, or phones it in?"],
   ["environment", "Environment", "Private jets vs. walking the walk"],
-  ["comebacks", "Grace under pressure", "Criticism, failure, bad press"],
+  ["politics", "Politics", "What they stand for, who they endorse and donate to"],
+  ["legal-trouble", "Legal trouble", "Arrests, lawsuits, settlements, allegations"],
+  ["scandals", "Scandals", "The controversies that follow them around"],
 ];
 
 const selected = new Map(); // categoryId -> weight
