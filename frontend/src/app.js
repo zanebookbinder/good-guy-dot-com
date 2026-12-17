@@ -34,6 +34,53 @@ for (const [id, label, blurb] of CATEGORIES) {
   grid.append(el);
 }
 
+// Autocomplete from the pre-generated celebrity list (Wikidata, living,
+// famous enough to have Wikipedia pages in 40+ languages). Sorted by fame.
+let celebrities = [];
+fetch("data/celebrities.json").then((r) => r.json()).then((list) => { celebrities = list; }).catch(() => {});
+const personInput = document.querySelector("#person");
+const suggestions = document.querySelector("#suggestions");
+let activeIndex = -1;
+function showSuggestions() {
+  const q = personInput.value.trim().toLowerCase();
+  activeIndex = -1;
+  if (q.length < 2) { suggestions.hidden = true; return; }
+  const starts = [], contains = [];
+  for (const c of celebrities) {
+    const n = c.name.toLowerCase();
+    if (n.startsWith(q) || n.split(" ").some((w) => w.startsWith(q))) starts.push(c);
+    else if (n.includes(q)) contains.push(c);
+    if (starts.length >= 8) break;
+  }
+  const matches = [...starts, ...contains].slice(0, 8);
+  suggestions.innerHTML = matches.map((c) =>
+    `<li data-name="${c.name.replaceAll('"', "&quot;")}"><span>${c.name}</span><small>${c.profession}</small></li>`).join("");
+  suggestions.hidden = !matches.length;
+  for (const li of suggestions.children) {
+    li.addEventListener("mousedown", () => {
+      personInput.value = li.dataset.name;
+      suggestions.hidden = true;
+    });
+  }
+}
+personInput.addEventListener("input", showSuggestions);
+personInput.addEventListener("keydown", (e) => {
+  const items = [...suggestions.children];
+  if (suggestions.hidden || !items.length) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    activeIndex = (activeIndex + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+    items.forEach((li, i) => li.classList.toggle("active", i === activeIndex));
+  } else if (e.key === "Enter" && activeIndex >= 0) {
+    e.preventDefault();
+    personInput.value = items[activeIndex].dataset.name;
+    suggestions.hidden = true;
+  } else if (e.key === "Escape") suggestions.hidden = true;
+});
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".search-box")) suggestions.hidden = true;
+});
+
 const error = document.querySelector("#error");
 document.querySelector("#search-form").addEventListener("submit", async (e) => {
   e.preventDefault();

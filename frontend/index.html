@@ -18,7 +18,10 @@
       <div id="categories"></div>
       <h2>2. Who are we checking?</h2>
       <form id="search-form">
-        <input id="person" type="text" placeholder="e.g. Keanu Reeves" autocomplete="off" required>
+        <div class="search-box">
+          <input id="person" type="text" placeholder="e.g. Keanu Reeves" autocomplete="off" required>
+          <ul id="suggestions" hidden></ul>
+        </div>
         <button type="submit">Investigate</button>
       </form>
       <p id="error" role="alert"></p>

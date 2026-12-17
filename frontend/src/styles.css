@@ -33,3 +33,10 @@ button:hover { background: #c48034; }
 .profile img { width: 84px; height: 84px; object-fit: cover; border-radius: 50%; }
 .profile .facts { color: #6e6458; margin: 4px 0; }
 .profile a { color: #8a5a1e; }
+
+.search-box { position: relative; flex: 1; }
+.search-box input { width: 100%; }
+#suggestions { position: absolute; left: 0; right: 0; top: calc(100% + 6px); margin: 0; padding: 6px; list-style: none; background: #fffdf8; border: 2px solid #ddd2bd; border-radius: 14px; z-index: 10; box-shadow: 0 12px 30px rgba(38,34,30,.15); }
+#suggestions li { padding: 10px 12px; border-radius: 8px; cursor: pointer; display: flex; justify-content: space-between; gap: 12px; }
+#suggestions li:hover, #suggestions li.active { background: #fdf3e3; }
+#suggestions small { color: #6e6458; }
