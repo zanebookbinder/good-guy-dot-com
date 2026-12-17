@@ -28,3 +28,8 @@ button:hover { background: #c48034; }
 .card a { color: #8a5a1e; }
 .fine-print { color: #6e6458; font-size: 14px; }
 .spin { text-align: center; color: #6e6458; font-size: 19px; padding: 30px 0; }
+
+.profile { display: flex; gap: 16px; align-items: center; background: #fffdf8; border: 1px solid #e5dac4; border-radius: 14px; padding: 16px; margin: 14px 0; }
+.profile img { width: 84px; height: 84px; object-fit: cover; border-radius: 50%; }
+.profile .facts { color: #6e6458; margin: 4px 0; }
+.profile a { color: #8a5a1e; }

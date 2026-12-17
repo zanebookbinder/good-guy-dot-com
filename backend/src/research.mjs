@@ -1,4 +1,8 @@
 import { categoryById } from "./categories.mjs";
+import { filterSources } from "./sources.mjs";
+import { fetchProfile } from "./profile.mjs";
+import { loadPerson, savePerson, isFresh } from "./cache.mjs";
+import { reserveBudget, COST_PER_CATEGORY_USD } from "./budget.mjs";
 
 // The agent. For each chosen category: search the web, then score 0-10
 // with sources. Providers are env-driven so local dev needs no keys:
@@ -83,7 +87,7 @@ export async function evaluateCategory(person, categoryId) {
       if (!seen.has(r.url)) { seen.add(r.url); results.push(r); }
     }
   }
-  const top = results.slice(0, 6);
+  const top = filterSources(results);
   const llm = await llmScore(person, category, top).catch(() => null);
   return {
     categoryId,
@@ -92,19 +96,46 @@ export async function evaluateCategory(person, categoryId) {
     summary: llm?.summary || (top[0]?.demo
       ? "Demo mode — connect a search provider for a real verdict."
       : `Based on ${top.length} sources found for ${category.label.toLowerCase()}.`),
-    sources: top.map(({ title, url }) => ({ title, url })),
+    sources: top.map(({ title, url, reliability }) => ({ title, url, reliability })),
   };
 }
 
 export async function runEvaluation(job, save) {
+  // Pull whatever we already know about this person from the S3 cache.
+  let record = await loadPerson(job.person).catch(() => null);
+  if (!record) record = { person: job.person, profile: null, categories: {} };
+  if (!record.profile) {
+    record.profile = await fetchProfile(job.person).catch(() => null);
+    if (record.profile) record.person = record.profile.name;
+  }
+  const missing = job.categories.filter(({ categoryId }) => !isFresh(record.categories[categoryId]));
+  // $5/day cap across everyone: only uncached categories cost money.
+  if (!(await reserveBudget(missing.length * COST_PER_CATEGORY_USD))) {
+    return { ...job, status: "budget_exceeded", profile: record.profile,
+      breakdown: cachedBreakdown(job, record),
+      error: "Daily research budget reached. Cached results shown; try again tomorrow." };
+  }
   const breakdown = [];
   for (const { categoryId, weight } of job.categories) {
-    const result = await evaluateCategory(job.person, categoryId);
-    breakdown.push({ ...result, weight });
-    await save({ ...job, status: "researching", breakdown });
+    let entry = record.categories[categoryId];
+    if (!isFresh(entry)) {
+      entry = { ...(await evaluateCategory(record.person, categoryId)),
+        evaluatedAt: new Date().toISOString() };
+      record.categories[categoryId] = entry;
+      await savePerson(record); // persist as we go; partial progress is kept
+    }
+    breakdown.push({ ...entry, weight, cached: !missing.some((m) => m.categoryId === categoryId) });
+    await save({ ...job, status: "researching", profile: record.profile, breakdown });
   }
   const totalWeight = breakdown.reduce((s, b) => s + b.weight, 0) || 1;
   const overall = Math.round(
     (breakdown.reduce((s, b) => s + b.score * b.weight, 0) / totalWeight) * 10) / 10;
-  return { ...job, status: "done", breakdown, overall, finishedAt: new Date().toISOString() };
+  return { ...job, status: "done", profile: record.profile, breakdown, overall,
+    finishedAt: new Date().toISOString() };
+}
+
+function cachedBreakdown(job, record) {
+  return job.categories
+    .filter(({ categoryId }) => record.categories[categoryId])
+    .map(({ categoryId, weight }) => ({ ...record.categories[categoryId], weight, cached: true }));
 }

@@ -62,14 +62,39 @@ The worker is pluggable via env vars (see `backend/src/research.mjs`):
 
 ## Deploy
 
+Push to `main`. GitHub Actions (`.github/workflows/deploy.yml`) deploys the
+SAM stack and the Amplify frontend; both steps are idempotent, so pushing
+again with no changes just redeploys the same thing.
+
+One-time setup (also idempotent, safe to re-run):
+
 ```sh
-cd infra
-sam build && sam deploy --guided   # API + worker + DynamoDB
+./scripts/bootstrap-aws.sh   # OIDC provider + deploy role + repo variable
 ```
 
-Then connect this repo to Amplify Hosting (it reads `amplify.yml`), and set
-`VITE_API_URL`... actually there's no build step: edit `API_URL` at the top
-of `frontend/src/app.js` to the API Gateway URL from the stack outputs.
+No AWS keys live in GitHub; Actions assumes a role via OIDC, scoped to this
+repo's `main` branch. For real research, add repo variable
+`SEARCH_PROVIDER` and secrets `SEARCH_API_KEY` / `ANTHROPIC_API_KEY`.
+
+## Caching and the $5/day cap
+
+Each person gets one JSON file in S3 (`profiles/<slug>.json`): their
+Wikipedia/Wikidata profile plus every category result so far, with sources
+and dates. A category result is reused for 30 days, so repeat searches —
+even with different category picks — only research what's missing. Once a
+person's file covers your categories, the search is free.
+
+Research spend is capped at **$5/day across all users**
+(`DAILY_BUDGET_USD`), reserved atomically in DynamoDB before the worker
+starts. Cached categories don't count against it. When the day's budget is
+gone, you still get whatever's cached.
+
+## Sources
+
+Scores only come from outlets on a trust list (`backend/src/sources.mjs`) —
+major papers, wire services, .gov/.edu. Tabloids and gossip sites are
+blocked outright; anything unlisted is labeled "unverified source" and
+only used when nothing better exists. Every claim links to its source.
 
 ## Layout
 
@@ -78,5 +103,10 @@ of `frontend/src/app.js` to the API Gateway URL from the stack outputs.
 - `backend/src/research.mjs` — the agent: search, score, cite.
 - `backend/src/categories.mjs` — the category catalog (shared shape).
 - `backend/src/store.mjs` — DynamoDB in prod, in-memory locally.
+- `backend/src/cache.mjs` — per-person JSON in S3.
+- `backend/src/profile.mjs` — photo/facts from Wikipedia + Wikidata.
+- `backend/src/budget.mjs` — the $5/day cap.
+- `backend/src/sources.mjs` — which outlets we trust.
+- `scripts/bootstrap-aws.sh` — one-time idempotent AWS/GitHub setup.
 - `backend/dev-server.mjs` — local API server.
 - `infra/template.yaml` — SAM stack.

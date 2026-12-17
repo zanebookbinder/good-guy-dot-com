@@ -60,6 +60,7 @@ async function poll(id) {
   for (;;) {
     const job = await (await fetch(`${API_URL}/evaluations/${id}`)).json();
     if (job.status === "failed") { overall.innerHTML = "<small>Research hit a snag. Try again.</small>"; return; }
+    if (job.status === "budget_exceeded") { render(job); overall.innerHTML = `<small>${job.error}</small>`; return; }
     render(job);
     if (job.status === "done") return;
     overall.innerHTML = `<div class="spin">Digging around online… (${job.breakdown.length}/${job.categories.length} categories)</div>`;
@@ -67,7 +68,26 @@ async function poll(id) {
   }
 }
 
+function renderProfile(p) {
+  if (!p) return "";
+  const facts = [
+    p.age != null && `${p.age} years old`,
+    p.birthPlace && `born in ${p.birthPlace}`,
+    p.country,
+    p.family?.spouse?.length && `married to ${p.family.spouse.join(", ")}`,
+    p.family?.children?.length && `${p.family.children.length} kid${p.family.children.length > 1 ? "s" : ""}`,
+    p.roles?.length && p.roles.join(", "),
+  ].filter(Boolean).join(" · ");
+  return `<div class="profile">
+    ${p.photo ? `<img src="${p.photo}" alt="${p.name}">` : ""}
+    <div><strong>${p.name}</strong>${p.description ? ` — ${p.description}` : ""}
+      <div class="facts">${facts}</div>
+      ${p.wikipediaUrl ? `<a href="${p.wikipediaUrl}" target="_blank" rel="noreferrer">Wikipedia</a>` : ""}
+    </div></div>`;
+}
+
 function render(job) {
+  document.querySelector("#profile").innerHTML = renderProfile(job.profile);
   if (job.status === "done") {
     document.querySelector("#overall").innerHTML =
       `${job.overall}<small>out of 10, by your standards</small>`;
@@ -77,7 +97,7 @@ function render(job) {
       <h3>${b.label} <span>${b.score}/10</span></h3>
       <div class="meter"><div style="width:${b.score * 10}%"></div></div>
       <p>${b.summary}</p>
-      <ul>${b.sources.map((s) => `<li><a href="${s.url}" target="_blank" rel="noreferrer">${s.title}</a></li>`).join("")}</ul>
+      <ul>${b.sources.map((s) => `<li><a href="${s.url}" target="_blank" rel="noreferrer">${s.title}</a>${s.reliability === "unknown" ? " (unverified source)" : ""}</li>`).join("")}</ul>
     </article>`).join("");
 }
 
