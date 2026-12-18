@@ -244,10 +244,35 @@ fetch("data/celebrities.json").then((r) => r.json()).then((l) => { celebrities =
 const personInput = $("#person");
 const suggestions = $("#suggestions");
 let activeIndex = -1;
+function renderSuggestions(matches) {
+  activeIndex = -1;
+  suggestions.innerHTML = matches.map((c) =>
+    `<li data-name="${esc(c.name)}"><span>${esc(c.name)}</span><small>${esc(c.profession)}</small></li>`).join("");
+  suggestions.hidden = !matches.length;
+  for (const li of suggestions.children) {
+    li.addEventListener("mousedown", () => { personInput.value = li.dataset.name; suggestions.hidden = true; });
+  }
+}
+// Fallback: the pre-generated list misses people, so top it up from Wikipedia's title search.
+let wikiTimer = null, wikiSeq = 0;
+function wikiTopUp(q, have) {
+  clearTimeout(wikiTimer);
+  const seq = ++wikiSeq;
+  wikiTimer = setTimeout(async () => {
+    try {
+      const url = "https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=prefixsearch&gpslimit=8&prop=description&gpssearch=" + encodeURIComponent(q);
+      const pages = Object.values((await (await fetch(url)).json()).query?.pages || {}).sort((a, b) => a.index - b.index);
+      if (seq !== wikiSeq || personInput.value.trim().toLowerCase() !== q) return; // stale
+      const names = new Set(have.map((c) => c.name.toLowerCase()));
+      const extra = pages.filter((p) => !names.has(p.title.toLowerCase()) && p.description && !/disambiguation/i.test(p.description))
+        .map((p) => ({ name: p.title, profession: p.description }));
+      if (extra.length) renderSuggestions([...have, ...extra].slice(0, 8));
+    } catch { /* offline: local list only */ }
+  }, 200);
+}
 function showSuggestions() {
   const q = personInput.value.trim().toLowerCase();
-  activeIndex = -1;
-  if (q.length < 2) { suggestions.hidden = true; return; }
+  if (q.length < 2) { wikiSeq++; suggestions.hidden = true; return; }
   const starts = [], contains = [];
   for (const c of celebrities) {
     const n = c.name.toLowerCase();
@@ -256,12 +281,8 @@ function showSuggestions() {
     if (starts.length >= 8) break;
   }
   const matches = [...starts, ...contains].slice(0, 8);
-  suggestions.innerHTML = matches.map((c) =>
-    `<li data-name="${esc(c.name)}"><span>${esc(c.name)}</span><small>${esc(c.profession)}</small></li>`).join("");
-  suggestions.hidden = !matches.length;
-  for (const li of suggestions.children) {
-    li.addEventListener("mousedown", () => { personInput.value = li.dataset.name; suggestions.hidden = true; });
-  }
+  renderSuggestions(matches);
+  if (matches.length < 8) wikiTopUp(q, matches);
 }
 personInput.addEventListener("input", showSuggestions);
 personInput.addEventListener("keydown", (e) => {
