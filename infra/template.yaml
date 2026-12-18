@@ -81,7 +81,7 @@ Resources:
           Properties: { Path: /evaluations, Method: POST }
         GetEvaluation:
           Type: HttpApi
-          Properties: { Path: /evaluations/{id}, Method: GET }
+          Properties: { Path: "/evaluations/{id}", Method: GET }
 
   WorkerFunction:
     Type: AWS::Serverless::Function
