@@ -8,6 +8,7 @@ test("runEvaluation scores every chosen category and weights the overall", async
   const done = await runEvaluation(job, async () => {});
   assert.equal(done.status, "done");
   assert.equal(done.breakdown.length, 2);
-  assert.ok(done.overall >= 0 && done.overall <= 10);
-  for (const b of done.breakdown) assert.ok(b.sources.length > 0);
+  // Demo mode has no real evidence: scores stay null, no fake sources, no fake overall.
+  assert.equal(done.overall, null);
+  for (const b of done.breakdown) { assert.equal(b.score, null); assert.equal(b.sources.length, 0); }
 });

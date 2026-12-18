@@ -2,6 +2,6 @@
   "name": "good-guy-backend",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "node dev-server.mjs", "test": "node --test" },
+  "scripts": { "dev": "node --env-file-if-exists=.env dev-server.mjs", "test": "node --test" },
   "engines": { "node": ">=20" }
 }

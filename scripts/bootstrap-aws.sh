@@ -35,7 +35,7 @@ TRUST=$(cat <<JSON
   "Action":"sts:AssumeRoleWithWebIdentity",
   "Condition":{"StringEquals":{
     "token.actions.githubusercontent.com:aud":"sts.amazonaws.com",
-    "token.actions.githubusercontent.com:sub":"repo:$REPO:ref:refs/heads/main"}}]}
+    "token.actions.githubusercontent.com:sub":"repo:$REPO:ref:refs/heads/main"}}}]}
 JSON
 )
 if aws iam get-role --role-name "$ROLE_NAME" >/dev/null 2>&1; then

@@ -17,6 +17,11 @@ Parameters:
     NoEcho: true
 
 Globals:
+  HttpApi:
+    CorsConfiguration:
+      AllowOrigins: ["*"]
+      AllowMethods: [GET, POST, OPTIONS]
+      AllowHeaders: [content-type]
   Function:
     Runtime: nodejs22.x
     Timeout: 60

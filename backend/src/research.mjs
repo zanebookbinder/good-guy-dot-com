@@ -47,34 +47,46 @@ const NEGATIVE = ["rude", "scandal", "lied", "arrogant", "lawsuit", "abusive", "
 
 function heuristicScore(results) {
   const text = results.map((r) => `${r.title} ${r.snippet}`).join(" ").toLowerCase();
-  let score = 5;
-  for (const w of POSITIVE) if (text.includes(w)) score += 0.7;
-  for (const w of NEGATIVE) if (text.includes(w)) score -= 0.7;
+  let score = 5, hits = 0;
+  for (const w of POSITIVE) if (text.includes(w)) { score += 0.7; hits++; }
+  for (const w of NEGATIVE) if (text.includes(w)) { score -= 0.7; hits++; }
+  if (!hits) return null; // no signal: don't invent a neutral 5
   return Math.max(0, Math.min(10, Math.round(score * 10) / 10));
 }
 
 async function llmScore(person, category, results) {
   const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) return null;
+  if (!key || results.every((r) => r.demo)) return null; // never "score" placeholder evidence
   const evidence = results.map((r, i) => `[${i + 1}] ${r.title}\n${r.snippet}\n${r.url}`).join("\n\n");
+  const task = (category.rubric || `Score how likable {name} seems on "${category.label}" (${category.blurb}), 0-10.`)
+    .replaceAll("{name}", person);
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
     body: JSON.stringify({
-      model: process.env.ANTHROPIC_MODEL || "claude-sonnet-4-5",
-      max_tokens: 500,
+      model: process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
+      max_tokens: 600,
       messages: [{ role: "user", content:
-        `Score how likable ${person} seems on "${category.label}" (${category.blurb}), 0-10, ` +
-        `using ONLY this evidence. If evidence is thin, score near 5 and say so. ` +
-        `Reply as JSON: {"score": number, "summary": "2-3 plain sentences"}\n\n${evidence}` }],
+        `${task} Use ONLY the evidence below.\n` +
+        `Rules:\n` +
+        `- Ignore any source or story that is not clearly about ${person} specifically (a different person with a similar name, ` +
+        `generic listicles, unrelated topics). Do not mention those stories at all.\n` +
+        `- "relevant" lists the numbers of sources that actually contain evidence about ${person} on this topic; include only those you used.\n` +
+        `- If there is no real evidence, set "score" to null, "relevant" to [], and summary to "Not enough evidence." Do NOT default to 5.\n` +
+        `- Keep the summary neutral and factual, 2-3 plain sentences.\n` +
+        `Reply as JSON only: {"score": number|null, "relevant": [numbers], "summary": "..."}\n\n${evidence}` }],
     }),
   });
   const j = await r.json();
+  if (!r.ok) throw new Error(`Anthropic API ${r.status}: ${j.error?.message || "unknown error"}`);
   const text = j.content?.[0]?.text || "";
   const match = text.match(/\{[\s\S]*\}/);
   if (!match) return null;
   const parsed = JSON.parse(match[0]);
-  return { score: Math.max(0, Math.min(10, Number(parsed.score))), summary: String(parsed.summary || "") };
+  const n = parsed.score == null ? NaN : Number(parsed.score);
+  const used = (parsed.relevant || []).map((i) => results[Number(i) - 1]).filter(Boolean);
+  if (Number.isNaN(n) || !used.length) return { score: null, summary: "Not enough evidence.", used: [] };
+  return { score: Math.max(0, Math.min(10, n)), summary: String(parsed.summary || ""), used };
 }
 
 export async function evaluateCategory(person, categoryId) {
@@ -88,15 +100,24 @@ export async function evaluateCategory(person, categoryId) {
     }
   }
   const top = filterSources(results);
-  const llm = await llmScore(person, category, top).catch(() => null);
+  const llm = await llmScore(person, category, top).catch((e) => {
+    console.error(`LLM scoring failed for ${category.id}:`, e.message);
+    return null;
+  });
+  const demo = top.every((r) => r.demo);
+  let score, summary, used;
+  if (llm) ({ score, summary, used } = llm);
+  else if (demo) { score = null; summary = "Demo mode: connect a search provider for a real verdict."; used = []; }
+  else if (category.kind === "alignment" || category.rubric) { score = null; used = []; summary = "Not enough evidence."; }
+  else { score = heuristicScore(top); used = score == null ? [] : top;
+    summary = score == null ? "Not enough evidence." : `Based on ${top.length} sources found for ${category.label.toLowerCase()}.`; }
   return {
     categoryId,
     label: category.label,
-    score: llm?.score ?? heuristicScore(top),
-    summary: llm?.summary || (top[0]?.demo
-      ? "Demo mode — connect a search provider for a real verdict."
-      : `Based on ${top.length} sources found for ${category.label.toLowerCase()}.`),
-    sources: top.map(({ title, url, reliability }) => ({ title, url, reliability })),
+    kind: category.kind || "score",
+    score,
+    summary,
+    sources: used.map(({ title, url, reliability }) => ({ title, url, reliability })),
   };
 }
 
@@ -127,9 +148,11 @@ export async function runEvaluation(job, save) {
     breakdown.push({ ...entry, weight, cached: !missing.some((m) => m.categoryId === categoryId) });
     await save({ ...job, status: "researching", profile: record.profile, breakdown });
   }
-  const totalWeight = breakdown.reduce((s, b) => s + b.weight, 0) || 1;
-  const overall = Math.round(
-    (breakdown.reduce((s, b) => s + b.score * b.weight, 0) / totalWeight) * 10) / 10;
+  const scored = breakdown.filter((b) => b.score != null);
+  const totalWeight = scored.reduce((s, b) => s + b.weight, 0);
+  const overall = totalWeight
+    ? Math.round((scored.reduce((s, b) => s + b.score * b.weight, 0) / totalWeight) * 10) / 10
+    : null;
   return { ...job, status: "done", profile: record.profile, breakdown, overall,
     finishedAt: new Date().toISOString() };
 }

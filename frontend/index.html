@@ -4,39 +4,63 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>good-guy.com — is he a good guy?</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="src/styles.css">
 </head>
 <body>
-  <main>
-    <header>
-      <h1>good-guy<span>.com</span></h1>
-      <p>Pick what makes someone likable <em>to you</em>. Then we go check.</p>
-    </header>
+  <header class="topbar">
+    <a class="logo" href="./" aria-label="good-guy.com home"><span class="logo-mark" id="logo-mark"></span><span class="logo-text">good-guy<span class="dot">.com</span></span></a>
+    <form id="search-form" autocomplete="off" novalidate>
+      <div class="search-box">
+        <span class="search-icon" id="search-icon"></span>
+        <input id="person" type="text" placeholder="Search a celebrity, e.g. Keanu Reeves">
+        <ul id="suggestions" hidden></ul>
+      </div>
+      <button type="submit" class="btn primary">Investigate</button>
+    </form>
+    <button id="edit-prefs" type="button" class="btn ghost"></button>
+  </header>
 
-    <section id="picker">
-      <h2>1. What do you judge people on?</h2>
-      <div id="categories"></div>
-      <h2>2. Who are we checking?</h2>
-      <form id="search-form">
-        <div class="search-box">
-          <input id="person" type="text" placeholder="e.g. Keanu Reeves" autocomplete="off" required>
-          <ul id="suggestions" hidden></ul>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Search history">
+      <div class="side-head"><h2 id="history-title"></h2><button id="clear-history" class="link-btn" type="button">Clear</button><button id="toggle-history" class="icon-btn" type="button"></button></div>
+      <ul id="history"></ul>
+      <p id="history-empty" class="muted small">Nobody yet. Your searches show up here.</p>
+    </aside>
+
+    <main id="view">
+      <section id="welcome" hidden></section>
+
+      <section id="pick" hidden>
+        <div class="section-head">
+          <h1>What do you judge people on?</h1>
+          <p class="muted" id="pick-note">Click attributes on the left to add them to what matters to you (up to 8).</p>
         </div>
-        <button type="submit">Investigate</button>
-      </form>
-      <p id="error" role="alert"></p>
-    </section>
+        <div class="pick-grid">
+          <div class="col"><h2>All attributes</h2><ul id="available" class="opts"></ul></div>
+          <div class="col target"><h2>What matters to you <span id="chosen-count" class="count"></span></h2>
+            <ul id="chosen" class="opts"></ul>
+            <p id="cap-note" class="muted small" hidden>You've hit the max of 8. Remove one to add another.</p>
+            <p id="chosen-empty" class="muted small">Nothing yet. Pick a few from the left.</p>
+          </div>
+        </div>
+        <div class="actions"><button id="done" class="btn primary big" type="button">Next: rank them</button></div>
+      </section>
 
-    <section id="report" hidden>
-      <h2 id="report-title"></h2>
-      <div id="profile"></div>
-      <div id="overall"></div>
-      <div id="breakdown"></div>
-      <p class="fine-print">Scores are built from public reporting and linked sources.
-      It's a vibe check with receipts, not a court verdict.</p>
-      <button id="again" type="button">Check someone else</button>
-    </section>
-  </main>
+      <section id="order" hidden>
+        <div class="section-head center">
+          <h1>Rank what matters most</h1>
+          <p class="muted">Drag to reorder. Top is most important, bottom is least. Saved automatically.</p>
+        </div>
+        <ol id="ranking"></ol>
+        <div class="actions center"><button id="back-pick" class="btn ghost" type="button">Back</button><button id="save-order" class="btn primary big" type="button">Save priorities</button></div>
+      </section>
+
+      <section id="report" hidden></section>
+    </main>
+  </div>
   <script type="module" src="src/app.js"></script>
 </body>
 </html>

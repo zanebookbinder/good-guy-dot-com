@@ -4,6 +4,14 @@ import { api } from "./src/handler.mjs";
 
 const port = process.env.PORT || 8787;
 createServer(async (req, res) => {
+  if (req.method === "OPTIONS") { // CORS preflight (browser sends it for JSON POSTs)
+    res.writeHead(204, {
+      "access-control-allow-origin": "*",
+      "access-control-allow-methods": "GET,POST,OPTIONS",
+      "access-control-allow-headers": "content-type",
+    });
+    return res.end();
+  }
   const chunks = [];
   for await (const c of req) chunks.push(c);
   const result = await api({

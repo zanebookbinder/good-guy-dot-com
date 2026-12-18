@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { CATEGORIES } from "./categories.mjs";
+import { CATEGORIES, MAX_CATEGORIES } from "./categories.mjs";
 import { runEvaluation } from "./research.mjs";
 import { getJob, saveJob } from "./store.mjs";
 
@@ -17,12 +17,12 @@ export async function api(event) {
   const method = event.requestContext?.http?.method || event.httpMethod || "GET";
   try {
     if (method === "GET" && path.endsWith("/categories")) {
-      return json(200, { categories: CATEGORIES.map(({ id, label, blurb }) => ({ id, label, blurb })) });
+      return json(200, { categories: CATEGORIES.map(({ id, label, blurb, group, kind, icon, opposite, compact, side }) => ({ id, label, blurb, group, kind, icon, opposite, compact, side })) });
     }
     if (method === "POST" && path.endsWith("/evaluations")) {
       const { person, categories } = JSON.parse(event.body || "{}");
       if (!person?.trim()) return json(400, { error: "person is required" });
-      const chosen = (categories || []).filter((c) => CATEGORIES.some((x) => x.id === c.categoryId));
+      const chosen = (categories || []).filter((c) => CATEGORIES.some((x) => x.id === c.categoryId)).slice(0, MAX_CATEGORIES);
       if (!chosen.length) return json(400, { error: "pick at least one category" });
       const job = {
         id: randomUUID(),
