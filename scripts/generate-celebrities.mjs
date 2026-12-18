@@ -5,7 +5,10 @@
 import { writeFile, mkdir } from "node:fs/promises";
 
 // Thresholds are tried in order per occupation: broad ones can hit Wikidata's 60s timeout.
-const THRESHOLDS = [20, 30, 45];
+const THRESHOLDS = (process.env.THRESHOLDS || "20,30,45").split(",").map(Number);
+// ONLY="actor,politician" retries just those occupations and merges into the existing file
+// (needed because the biggest occupations time out on Wikidata at low thresholds).
+const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
 const OCCUPATIONS = [
   ["actor", "Q33999"], ["singer", "Q177220"], ["musician", "Q639669"],
   ["rapper", "Q2252262"], ["comedian", "Q245068"], ["film director", "Q2526255"],
@@ -31,6 +34,7 @@ const OCCUPATIONS = [
 
 const people = new Map();
 for (const [profession, qid] of OCCUPATIONS) {
+  if (ONLY && !ONLY.has(profession)) continue;
   let results = null;
   for (const min of THRESHOLDS) {
   const query = `SELECT ?personLabel ?sitelinks WHERE {
@@ -55,7 +59,10 @@ for (const [profession, qid] of OCCUPATIONS) {
   console.log(profession, results.bindings.length, "total so far", people.size);
 }
 
-const list = [...people.values()]
+// In ONLY mode, keep everyone already in the file and add the new people after them.
+const existing = ONLY ? JSON.parse(await (await import("node:fs/promises")).readFile(new URL("../frontend/data/celebrities.json", import.meta.url), "utf8")) : [];
+const have = new Set(existing.map((c) => c.name));
+const list = ONLY ? [...existing, ...[...people.values()].filter((p) => !have.has(p.name)).sort((a, b) => b.sitelinks - a.sitelinks).map(({ name, professions }) => ({ name, profession: professions.slice(0, 3).join(", ") }))] : [...people.values()]
   .sort((a, b) => b.sitelinks - a.sitelinks)
   .map(({ name, professions }) => ({ name, profession: professions.slice(0, 3).join(", ") }));
 await mkdir(new URL("../frontend/data", import.meta.url), { recursive: true });
