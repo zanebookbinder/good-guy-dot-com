@@ -32,7 +32,8 @@ export async function reserveBudget(usd) {
     await (await client()).send(new UpdateCommand({
       TableName: process.env.TABLE_NAME,
       Key: { id: `budget#${today()}` },
-      UpdateExpression: "ADD spentUsd :amt SET ttl = :ttl",
+      UpdateExpression: "ADD spentUsd :amt SET #ttl = :ttl", // ttl is a DynamoDB reserved word
+      ExpressionAttributeNames: { "#ttl": "ttl" },
       ConditionExpression: "attribute_not_exists(spentUsd) OR spentUsd <= :max",
       ExpressionAttributeValues: {
         ":amt": usd,
