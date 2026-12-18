@@ -27,7 +27,12 @@ else
   echo "GitHub OIDC provider exists"
 fi
 
-# 2. Deploy role, assumable only by this repo's main branch
+# 2. Deploy role, assumable only by this repo's main branch.
+#    Repos may use GitHub's immutable OIDC subject (repo:owner@id/name@id), so ask GitHub
+#    for the real prefix and fall back to the classic repo:owner/name.
+SUB_PREFIX=$(gh api "repos/$REPO/actions/oidc/customization/sub" -q .sub_claim_prefix 2>/dev/null || true)
+SUB_PREFIX="${SUB_PREFIX:-repo:$REPO}"
+echo "OIDC subject prefix: $SUB_PREFIX"
 TRUST=$(cat <<JSON
 {"Version":"2012-10-17","Statement":[{
   "Effect":"Allow",
@@ -35,7 +40,7 @@ TRUST=$(cat <<JSON
   "Action":"sts:AssumeRoleWithWebIdentity",
   "Condition":{"StringEquals":{
     "token.actions.githubusercontent.com:aud":"sts.amazonaws.com",
-    "token.actions.githubusercontent.com:sub":"repo:$REPO:ref:refs/heads/main"}}}]}
+    "token.actions.githubusercontent.com:sub":"$SUB_PREFIX:ref:refs/heads/main"}}}]}
 JSON
 )
 if aws iam get-role --role-name "$ROLE_NAME" >/dev/null 2>&1; then
