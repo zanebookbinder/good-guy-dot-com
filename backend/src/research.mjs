@@ -11,7 +11,8 @@ import { reserveBudget, COST_PER_CATEGORY_USD } from "./budget.mjs";
 //   SEARCH_PROVIDER=tavily|brave, SEARCH_API_KEY=...
 //   ANTHROPIC_API_KEY=...  (LLM scoring; falls back to a keyword heuristic)
 
-async function search(query) {
+// recent=true asks the provider for the last year only (politics: where someone stands NOW).
+async function search(query, recent = false) {
   const provider = process.env.SEARCH_PROVIDER;
   const key = process.env.SEARCH_API_KEY;
   if (!provider || !key) return demoResults(query);
@@ -19,13 +20,13 @@ async function search(query) {
     const r = await fetch("https://api.tavily.com/search", {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-      body: JSON.stringify({ query, max_results: 5 }),
+      body: JSON.stringify({ query, max_results: 5, ...(recent ? { time_range: "year" } : {}) }),
     });
     const j = await r.json();
     return (j.results || []).map((x) => ({ title: x.title, url: x.url, snippet: x.content || "" }));
   }
   if (provider === "brave") {
-    const r = await fetch(`https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=5`,
+    const r = await fetch(`https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=5${recent ? "&freshness=py" : ""}`,
       { headers: { "x-subscription-token": key, accept: "application/json" } });
     const j = await r.json();
     return (j.web?.results || []).map((x) => ({ title: x.title, url: x.url, snippet: x.description || "" }));
@@ -56,10 +57,14 @@ function heuristicScore(results) {
   return Math.max(0, Math.min(10, Math.round(score * 10) / 10));
 }
 
-async function llmScore(person, category, results) {
+async function llmScore(person, category, results, profile) {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key || results.every((r) => r.demo)) return null; // never "score" placeholder evidence
   const evidence = results.map((r, i) => `[${i + 1}] ${r.title}\n${r.snippet}\n${r.url}`).join("\n\n");
+  const today = new Date().toISOString().slice(0, 10);
+  const facts = [profile?.description && `${person}: ${profile.description}`,
+    profile?.party?.length && `current political party: ${profile.party.join(", ")}`,
+    profile?.roles?.length && `roles: ${profile.roles.join(", ")}`].filter(Boolean).join("; ");
   const task = (category.rubric || `Score how likable {name} seems on "${category.label}" (${category.blurb}), 0-10.`)
     .replaceAll("{name}", person);
   const r = await fetch("https://api.anthropic.com/v1/messages", {
@@ -69,8 +74,11 @@ async function llmScore(person, category, results) {
       model: process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
       max_tokens: 600,
       messages: [{ role: "user", content:
-        `${task} Use ONLY the evidence below.\n` +
-        `Rules:\n` +
+        `${task}\nToday's date is ${today}.${facts ? ` Verified background facts (Wikipedia/Wikidata): ${facts}.` : ""}\n` +
+        `Use the evidence below. Rules:\n` +
+        `- RECENCY: weigh recent evidence far above old evidence. If a source describes a past state of affairs that later changed ` +
+        `(e.g. someone "moving toward" a party they have long since joined), score their CURRENT situation, using the verified background facts to place old sources in time. ` +
+        `Never describe a person as they were years ago as if it were current.\n` +
         `- Ignore any source or story that is not clearly about ${person} specifically (a different person with a similar name, ` +
         `generic listicles, unrelated topics). Do not mention those stories at all.\n` +
         `- "relevant" lists the numbers of sources that actually contain evidence about ${person} on this topic; include only those you used.\n` +
@@ -91,18 +99,22 @@ async function llmScore(person, category, results) {
   return { score: Math.max(0, Math.min(10, n)), summary: String(parsed.summary || ""), used };
 }
 
-export async function evaluateCategory(person, categoryId) {
+export async function evaluateCategory(person, categoryId, profile = null) {
   const category = categoryById(categoryId);
   if (!category) throw new Error(`unknown category: ${categoryId}`);
   const seen = new Set();
   const results = [];
-  for (const q of category.queries) {
-    for (const r of await search(q.replaceAll("{name}", person))) {
-      if (!seen.has(r.url)) { seen.add(r.url); results.push(r); }
+  const run = async (recent) => {
+    for (const q of category.queries) {
+      for (const r of await search(q.replaceAll("{name}", person), recent)) {
+        if (!seen.has(r.url)) { seen.add(r.url); results.push(r); }
+      }
     }
-  }
+  };
+  await run(Boolean(category.recent));
+  if (category.recent && filterSources(results).length < 3) await run(false); // thin recent coverage: widen
   const top = filterSources(results);
-  const llm = await llmScore(person, category, top).catch((e) => {
+  const llm = await llmScore(person, category, top, profile).catch((e) => {
     console.error(`LLM scoring failed for ${category.id}:`, e.message);
     return null;
   });
@@ -123,6 +135,8 @@ export async function evaluateCategory(person, categoryId) {
   };
 }
 
+// Bump when scoring logic changes so older cached entries are re-researched on demand.
+export const SCORING_VERSION = 2;
 const REFRESH_MIN_AGE_MS = 24 * 3600 * 1000; // a refresh can't redo work from the last 24h
 
 export async function runEvaluation(job, save) {
@@ -143,7 +157,7 @@ export async function runEvaluation(job, save) {
     record.fame = await getFame(record.profile).catch(() => record.fame || null);
   }
   const ttl = ttlMsFor(record);
-  const stale = (entry) => !isFresh(entry, ttl) ||
+  const stale = (entry) => !isFresh(entry, ttl) || entry.v !== SCORING_VERSION ||
     (job.refresh && Date.now() - new Date(entry.evaluatedAt).getTime() > REFRESH_MIN_AGE_MS);
   const fameInfo = record.fame ? { tier: record.fame.tier, ttlDays: record.fame.ttlDays } : null;
   const slug = slugify(record.person);
@@ -158,8 +172,8 @@ export async function runEvaluation(job, save) {
   for (const { categoryId, weight } of job.categories) {
     let entry = record.categories[categoryId];
     if (stale(entry)) {
-      entry = { ...(await evaluateCategory(record.person, categoryId)),
-        evaluatedAt: new Date().toISOString() };
+      entry = { ...(await evaluateCategory(record.person, categoryId, record.profile)),
+        evaluatedAt: new Date().toISOString(), v: SCORING_VERSION };
       record.categories[categoryId] = entry;
       await savePerson(record); // persist as we go; partial progress is kept
     }

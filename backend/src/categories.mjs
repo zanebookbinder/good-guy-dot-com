@@ -46,9 +46,10 @@ CATEGORIES.splice(CATEGORIES.findIndex((c) => c.id === "legal-trouble"), 0, {
 // Score = how closely their public stance matches the option (10 = clearly holds it, 0 = clearly the opposite).
 // side: which column the picker shows it in (left = Democratic-leaning, right = Republican-leaning).
 const align = (id, label, blurb, topic, opposite, extra = {}) => ({
-  id, group: "Politics", kind: "alignment", label, blurb, opposite, ...extra,
+  id, group: "Politics", kind: "alignment", recent: true, label, blurb, opposite, ...extra,
   rubric: `Rate 0-10 how closely ${"{name}"}'s publicly known stance matches this position: "${label}" (${blurb}). ` +
-    `10 = clearly holds this position, 5 = mixed or moderate, 0 = clearly holds the opposite position.`,
+    `10 = clearly holds this position, 5 = mixed or moderate, 0 = clearly holds the opposite position. ` +
+    `Judge where they stand NOW. A position they held long ago and have since abandoned counts as evidence against, not for.`,
   queries: [`{name} ${topic} views`, `{name} said ${topic}`, `{name} supports opposes ${topic}`],
 });
 CATEGORIES.push(

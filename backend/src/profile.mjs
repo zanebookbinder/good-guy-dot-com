@@ -26,7 +26,7 @@ export async function fetchProfile(person) {
     photo: summary.thumbnail?.source || summary.originalimage?.source || null,
     wikipediaUrl: summary.content_urls?.desktop?.page || null,
     age: null, birthDate: null, deathDate: null, birthPlace: null, country: null,
-    family: null, roles: [],
+    family: null, roles: [], party: [],
     sources: [{ title: `Wikipedia: ${summary.title}`, url: summary.content_urls?.desktop?.page }],
   };
   // Wikidata for structured facts.
@@ -56,6 +56,10 @@ export async function fetchProfile(person) {
       profile.country = labelOf("P27");            // citizenship
       const spouse = labelsOf("P26"), children = labelsOf("P40");
       if (spouse.length || children.length) profile.family = { spouse, children };
+      // Current party membership only (memberships with an end date are past ones).
+      const current = (prop) => (claims[prop] || []).filter((c) => !c.qualifiers?.P582)
+        .map((c) => c.mainsnak?.datavalue?.value?.id).filter(Boolean).map((id) => labels[id]).filter(Boolean);
+      profile.party = current("P102");
       profile.roles = [...new Set([...labelsOf("P106"), ...labelsOf("P39")])].slice(0, 6);
       profile.sources.push({ title: "Wikidata", url: `https://www.wikidata.org/wiki/${qid}` });
     } catch { /* Wikipedia facts alone are fine */ }
@@ -65,7 +69,7 @@ export async function fetchProfile(person) {
 
 function collectIds(claims) {
   const ids = new Set();
-  for (const prop of ["P19", "P27", "P26", "P40", "P106", "P39"])
+  for (const prop of ["P19", "P27", "P26", "P40", "P106", "P39", "P102"])
     for (const c of claims[prop] || []) {
       const id = c.mainsnak?.datavalue?.value?.id;
       if (id) ids.add(id);
