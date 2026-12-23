@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="src/styles.css">
+  <script>try{var t=localStorage.getItem("gg.theme");if(t)document.documentElement.dataset.theme=JSON.parse(t)}catch(e){}</script>
 </head>
 <body>
   <header class="topbar">
@@ -16,11 +17,13 @@
       <div class="search-box">
         <span class="search-icon" id="search-icon"></span>
         <input id="person" type="text" placeholder="Search a celebrity, e.g. Keanu Reeves">
-        <ul id="suggestions" hidden></ul>
+        <ul id="suggestions" class="suggest" hidden></ul>
       </div>
       <button type="submit" class="btn primary">Investigate</button>
     </form>
+    <button id="open-compare" type="button" class="btn ghost"></button>
     <button id="edit-prefs" type="button" class="btn ghost"></button>
+    <button id="theme-toggle" type="button" class="icon-btn" aria-label="Toggle dark mode"></button>
   </header>
 
   <div class="shell">
@@ -60,9 +63,29 @@
         <div class="actions center"><button id="back-pick" class="btn ghost" type="button">Back</button><button class="btn primary big save-order" type="button">Save priorities</button></div>
       </section>
 
+      <section id="compare" hidden>
+        <div class="section-head"><h1>Compare two people</h1><p class="muted">Scored on your priorities, side by side.</p></div>
+        <form id="compare-form" class="cmp-form" autocomplete="off" novalidate>
+          <div class="search-box"><input id="cmp-a" type="text" placeholder="First person"><ul class="suggest" hidden></ul></div>
+          <span class="vs">vs</span>
+          <div class="search-box"><input id="cmp-b" type="text" placeholder="Second person"><ul class="suggest" hidden></ul></div>
+          <button id="cmp-go" class="btn primary" type="submit">Compare</button>
+        </form>
+        <div id="compare-result"></div>
+      </section>
+
       <section id="report" hidden></section>
     </main>
   </div>
+  <dialog id="report-dialog">
+    <form id="report-form">
+      <h2>Report a problem</h2>
+      <p class="muted small" id="report-context"></p>
+      <textarea id="report-text" maxlength="2000" placeholder="What's wrong, missing or unfair about this?"></textarea>
+      <div class="actions"><button type="button" id="report-cancel" class="btn ghost">Cancel</button><button type="submit" id="report-send" class="btn primary">Send report</button></div>
+    </form>
+  </dialog>
+  <div id="toast" role="status"></div>
   <script type="module" src="src/app.js"></script>
 </body>
 </html>

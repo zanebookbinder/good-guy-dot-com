@@ -46,7 +46,8 @@ jobs:
             --parameter-overrides \
               SearchProvider="${{ vars.SEARCH_PROVIDER }}" \
               SearchApiKey="${{ secrets.SEARCH_API_KEY }}" \
-              AnthropicApiKey="${{ secrets.ANTHROPIC_API_KEY }}"
+              AnthropicApiKey="${{ secrets.ANTHROPIC_API_KEY }}" \
+              ReportEmail="${{ vars.REPORT_EMAIL }}"
 
       - name: Get API URL
         id: api

@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { CATEGORIES, MAX_CATEGORIES } from "./categories.mjs";
 import { runEvaluation } from "./research.mjs";
 import { getJob, saveJob } from "./store.mjs";
+import { submitReport } from "./reports.mjs";
+import { loadPerson } from "./cache.mjs";
 
 const json = (statusCode, body) => ({
   statusCode,
@@ -20,7 +22,7 @@ export async function api(event) {
       return json(200, { categories: CATEGORIES.map(({ id, label, blurb, group, kind, icon, opposite, compact, side }) => ({ id, label, blurb, group, kind, icon, opposite, compact, side })) });
     }
     if (method === "POST" && path.endsWith("/evaluations")) {
-      const { person, categories } = JSON.parse(event.body || "{}");
+      const { person, categories, refresh } = JSON.parse(event.body || "{}");
       if (!person?.trim()) return json(400, { error: "person is required" });
       const chosen = (categories || []).filter((c) => CATEGORIES.some((x) => x.id === c.categoryId)).slice(0, MAX_CATEGORIES);
       if (!chosen.length) return json(400, { error: "pick at least one category" });
@@ -28,6 +30,7 @@ export async function api(event) {
         id: randomUUID(),
         person: person.trim(),
         categories: chosen.map((c) => ({ categoryId: c.categoryId, weight: Math.max(1, Math.min(5, c.weight || 1)) })),
+        refresh: Boolean(refresh),
         status: "queued",
         breakdown: [],
         createdAt: new Date().toISOString(),
@@ -36,6 +39,17 @@ export async function api(event) {
       await startWorker(job);
       return json(202, job);
     }
+    if (method === "POST" && path.endsWith("/reports")) {
+      const id = await submitReport(JSON.parse(event.body || "{}"));
+      return json(201, { ok: true, id });
+    }
+    // Public, read-only: the cached research for one person (powers shareable links).
+    const pm = path.match(/\/people\/([a-z0-9-]+)$/);
+    if (method === "GET" && pm) {
+      const rec = await loadPerson(pm[1]).catch(() => null);
+      return rec ? json(200, { person: rec.person, profile: rec.profile, categories: rec.categories,
+        fame: rec.fame ? { tier: rec.fame.tier, ttlDays: rec.fame.ttlDays } : null }) : json(404, { error: "not found" });
+    }
     const match = path.match(/\/evaluations\/([\w-]+)$/);
     if (method === "GET" && match) {
       const job = await getJob(match[1]);
@@ -43,6 +57,7 @@ export async function api(event) {
     }
     return json(404, { error: "not found" });
   } catch (err) {
+    if (err.status) return json(err.status, { error: err.message });
     console.error(err);
     return json(500, { error: "something broke" });
   }

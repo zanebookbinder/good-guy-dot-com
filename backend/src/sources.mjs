@@ -7,6 +7,9 @@ const TRUSTED = [
   "theathletic.com","si.com","people.com","time.com","forbes.com","wired.com",
   "latimes.com","chicagotribune.com","bostonglobe.com","sfchronicle.com","usatoday.com",
   "cnn.com","nbcnews.com","abcnews.go.com","cbsnews.com","pbs.org","smithsonianmag.com",
+  "nationalgeographic.com","cnbc.com","axios.com","politico.com","theverge.com","vulture.com","ew.com",
+  "deadline.com","billboard.com","pitchfork.com","snopes.com","factcheck.org","politifact.com","c-span.org",
+  "economist.com","ft.com","newsweek.com","thehill.com","npr.org",
   "nationalgeographic.com","scientificamerican.com","nature.com","science.org",
   "wikipedia.org","britannica.com","biography.com","thefamouspeople.com",
 ];

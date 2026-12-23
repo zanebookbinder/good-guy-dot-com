@@ -47,3 +47,26 @@ export async function reserveBudget(usd) {
     throw e;
   }
 }
+
+// Count something per day and report whether we're still under `max` (e.g. emails sent).
+const counters = new Map();
+export async function underDailyLimit(name, max) {
+  if (!process.env.TABLE_NAME) {
+    const k = `${name}#${today()}`, n = (counters.get(k) || 0) + 1;
+    counters.set(k, n); return n <= max;
+  }
+  const { UpdateCommand } = await import("@aws-sdk/lib-dynamodb");
+  try {
+    await (await client()).send(new UpdateCommand({
+      TableName: process.env.TABLE_NAME, Key: { id: `counter#${name}#${today()}` },
+      UpdateExpression: "ADD cnt :one SET #ttl = :ttl",
+      ConditionExpression: "attribute_not_exists(cnt) OR cnt < :max",
+      ExpressionAttributeNames: { "#ttl": "ttl" },
+      ExpressionAttributeValues: { ":one": 1, ":max": max, ":ttl": Math.floor(Date.now() / 1000) + 3 * 24 * 3600 },
+    }));
+    return true;
+  } catch (e) {
+    if (e.name === "ConditionalCheckFailedException") return false;
+    throw e;
+  }
+}

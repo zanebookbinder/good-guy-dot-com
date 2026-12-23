@@ -15,9 +15,19 @@ Parameters:
     Type: String
     Default: ""
     NoEcho: true
+  ReportEmail:
+    Type: String
+    Default: ""
+    Description: Where "report a problem" emails go (SNS asks this address to confirm once). Blank = no emails.
+
+Conditions:
+  HasReportEmail: !Not [!Equals [!Ref ReportEmail, ""]]
 
 Globals:
   HttpApi:
+    DefaultRouteSettings:
+      ThrottlingBurstLimit: 20   # global ceiling so a flood can't drain the daily budget in seconds
+      ThrottlingRateLimit: 10
     CorsConfiguration:
       AllowOrigins: ["*"]
       AllowMethods: [GET, POST, OPTIONS]
@@ -47,6 +57,26 @@ Resources:
         AttributeName: ttl
         Enabled: true
 
+  ReportsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: id, AttributeType: S }
+      KeySchema:
+        - { AttributeName: id, KeyType: HASH }
+
+  ReportTopic:
+    Type: AWS::SNS::Topic
+
+  ReportSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasReportEmail
+    Properties:
+      TopicArn: !Ref ReportTopic
+      Protocol: email
+      Endpoint: !Ref ReportEmail
+
   CacheBucket:
     Type: AWS::S3::Bucket
     Properties:
@@ -65,8 +95,12 @@ Resources:
       Environment:
         Variables:
           WORKER_FUNCTION_NAME: !Ref WorkerFunction
+          REPORTS_TABLE: !Ref ReportsTable
+          REPORT_TOPIC_ARN: !Ref ReportTopic
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref JobsTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref ReportsTable }
+        - SNSPublishMessagePolicy: { TopicName: !GetAtt ReportTopic.TopicName }
         - S3CrudPolicy: { BucketName: !Ref CacheBucket }
         - Statement:
             - Effect: Allow
@@ -79,6 +113,12 @@ Resources:
         CreateEvaluation:
           Type: HttpApi
           Properties: { Path: /evaluations, Method: POST }
+        SubmitReport:
+          Type: HttpApi
+          Properties: { Path: /reports, Method: POST }
+        GetPerson:
+          Type: HttpApi
+          Properties: { Path: "/people/{slug}", Method: GET }
         GetEvaluation:
           Type: HttpApi
           Properties: { Path: "/evaluations/{id}", Method: GET }

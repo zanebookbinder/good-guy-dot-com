@@ -5,7 +5,7 @@ import { slugify } from "./profile.mjs";
 // A category result is reused while fresh, so repeat searches (even with
 // different category picks) only research what's missing or stale. Over
 // time the file fills in and searches get free. Locally: in-memory.
-export const FRESH_MS = 30 * 24 * 3600 * 1000; // re-research after 30 days
+export const FRESH_MS = 90 * 24 * 3600 * 1000; // fallback TTL when we have no fame data
 const memory = new Map();
 let s3 = null;
 
@@ -42,5 +42,7 @@ export async function savePerson(record) {
   return record;
 }
 
-export const isFresh = (entry) =>
-  entry && Date.now() - new Date(entry.evaluatedAt).getTime() < FRESH_MS;
+// ttlMs comes from the person's fame tier (see fame.mjs); default if unknown.
+export const ttlMsFor = (record) => (record?.fame?.ttlDays ? record.fame.ttlDays * 24 * 3600 * 1000 : FRESH_MS);
+export const isFresh = (entry, ttlMs = FRESH_MS) =>
+  entry && Date.now() - new Date(entry.evaluatedAt).getTime() < ttlMs;

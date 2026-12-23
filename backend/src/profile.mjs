@@ -25,7 +25,7 @@ export async function fetchProfile(person) {
     extract: summary.extract || null,
     photo: summary.thumbnail?.source || summary.originalimage?.source || null,
     wikipediaUrl: summary.content_urls?.desktop?.page || null,
-    age: null, birthDate: null, birthPlace: null, country: null,
+    age: null, birthDate: null, deathDate: null, birthPlace: null, country: null,
     family: null, roles: [],
     sources: [{ title: `Wikipedia: ${summary.title}`, url: summary.content_urls?.desktop?.page }],
   };
@@ -50,6 +50,8 @@ export async function fetchProfile(person) {
         const born = new Date(profile.birthDate);
         profile.age = Math.floor((Date.now() - born) / 3.15576e10);
       }
+      const dod = val("P570")?.time;               // date of death
+      if (dod) { profile.deathDate = dod.slice(1, 11); profile.age = null; }
       profile.birthPlace = labelOf("P19");
       profile.country = labelOf("P27");            // citizenship
       const spouse = labelsOf("P26"), children = labelsOf("P40");

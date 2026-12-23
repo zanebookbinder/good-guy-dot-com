@@ -1,7 +1,9 @@
 import { categoryById } from "./categories.mjs";
 import { filterSources } from "./sources.mjs";
 import { fetchProfile } from "./profile.mjs";
-import { loadPerson, savePerson, isFresh } from "./cache.mjs";
+import { loadPerson, savePerson, isFresh, ttlMsFor } from "./cache.mjs";
+import { getFame, FAME_REFRESH_MS } from "./fame.mjs";
+import { slugify } from "./profile.mjs";
 import { reserveBudget, COST_PER_CATEGORY_USD } from "./budget.mjs";
 
 // The agent. For each chosen category: search the web, then score 0-10
@@ -121,39 +123,56 @@ export async function evaluateCategory(person, categoryId) {
   };
 }
 
+const REFRESH_MIN_AGE_MS = 24 * 3600 * 1000; // a refresh can't redo work from the last 24h
+
 export async function runEvaluation(job, save) {
   // Pull whatever we already know about this person from the S3 cache.
   let record = await loadPerson(job.person).catch(() => null);
-  if (!record) record = { person: job.person, profile: null, categories: {} };
+  if (!record) {
+    // Typed names vary ("keanu", "Keanu Reeves"): resolve to the Wikipedia name, then retry the cache.
+    const profile = await fetchProfile(job.person).catch(() => null);
+    record = (profile && (await loadPerson(profile.name).catch(() => null))) ||
+      { person: profile?.name || job.person, profile, categories: {} };
+    if (!record.profile) record.profile = profile;
+  }
   if (!record.profile) {
     record.profile = await fetchProfile(job.person).catch(() => null);
     if (record.profile) record.person = record.profile.name;
   }
-  const missing = job.categories.filter(({ categoryId }) => !isFresh(record.categories[categoryId]));
+  if (!record.fame || Date.now() - new Date(record.fame.checkedAt).getTime() > FAME_REFRESH_MS) {
+    record.fame = await getFame(record.profile).catch(() => record.fame || null);
+  }
+  const ttl = ttlMsFor(record);
+  const stale = (entry) => !isFresh(entry, ttl) ||
+    (job.refresh && Date.now() - new Date(entry.evaluatedAt).getTime() > REFRESH_MIN_AGE_MS);
+  const fameInfo = record.fame ? { tier: record.fame.tier, ttlDays: record.fame.ttlDays } : null;
+  const slug = slugify(record.person);
+  const missing = job.categories.filter(({ categoryId }) => stale(record.categories[categoryId]));
   // $5/day cap across everyone: only uncached categories cost money.
   if (!(await reserveBudget(missing.length * COST_PER_CATEGORY_USD))) {
-    return { ...job, status: "budget_exceeded", profile: record.profile,
+    return { ...job, status: "budget_exceeded", profile: record.profile, slug, fame: fameInfo,
       breakdown: cachedBreakdown(job, record),
       error: "Daily research budget reached. Cached results shown; try again tomorrow." };
   }
   const breakdown = [];
   for (const { categoryId, weight } of job.categories) {
     let entry = record.categories[categoryId];
-    if (!isFresh(entry)) {
+    if (stale(entry)) {
       entry = { ...(await evaluateCategory(record.person, categoryId)),
         evaluatedAt: new Date().toISOString() };
       record.categories[categoryId] = entry;
       await savePerson(record); // persist as we go; partial progress is kept
     }
     breakdown.push({ ...entry, weight, cached: !missing.some((m) => m.categoryId === categoryId) });
-    await save({ ...job, status: "researching", profile: record.profile, breakdown });
+    await save({ ...job, status: "researching", profile: record.profile, slug, fame: fameInfo, breakdown });
   }
+  await savePerson(record); // also persists fame
   const scored = breakdown.filter((b) => b.score != null);
   const totalWeight = scored.reduce((s, b) => s + b.weight, 0);
   const overall = totalWeight
     ? Math.round((scored.reduce((s, b) => s + b.score * b.weight, 0) / totalWeight) * 10) / 10
     : null;
-  return { ...job, status: "done", profile: record.profile, breakdown, overall,
+  return { ...job, status: "done", profile: record.profile, slug, fame: fameInfo, breakdown, overall,
     finishedAt: new Date().toISOString() };
 }
 
