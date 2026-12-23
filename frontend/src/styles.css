@@ -223,3 +223,16 @@ dialog textarea:focus { outline: none; border-color: var(--accent); box-shadow: 
 .cmp-cell.none { color: var(--muted); font-size: 13px; }
 .verdict { margin: 0 0 18px; font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
 @media (max-width: 860px) { .cmp-grid { grid-template-columns: 1fr 1fr; } .cmp-grid .cmp-label { grid-column: 1 / -1; margin-top: 10px; } .cmp-grid .corner { display: none; } }
+
+/* card footer + no-evidence cards */
+.card-foot { align-items: flex-end; }
+.foot-l { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.card .meter + p { margin-top: 0; }
+.card.noscore { padding: 14px 18px; }
+.card.noscore p { margin-top: 10px; font-size: 13px; }
+.card.noscore .card-head .ico { width: 34px; height: 34px; border-radius: 10px; }
+.card.noscore .card-head h3 { font-size: 15px; }
+.card.noscore .card-foot { margin-top: 10px; }
+.card { display: flex; flex-direction: column; }
+.card .card-foot { margin-top: auto; padding-top: 12px; }
+.card ul { margin-bottom: 0; }

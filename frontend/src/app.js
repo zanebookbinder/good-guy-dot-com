@@ -432,7 +432,7 @@ function evidenceOf(b) {
   const level = t >= 3 || (t >= 2 && n >= 4) ? "strong" : t >= 1 || n >= 3 ? "moderate" : "weak";
   return { level, label: { strong: "Strong evidence", moderate: "Moderate evidence", weak: "Thin evidence" }[level], title: `${n} source${n > 1 ? "s" : ""}, ${t} from trusted outlets` };
 }
-const evBadge = (b) => { const e = evidenceOf(b); return e ? `<span class="ev ${e.level}" title="${esc(e.title)}"><i></i><i></i><i></i>${e.label}</span>` : "<span></span>"; };
+const evBadge = (b) => { const e = evidenceOf(b); return e ? `<span class="ev ${e.level}" title="${esc(e.title)}"><i></i><i></i><i></i>${e.label}</span>` : ""; };
 const FAME_NOTE = {
   hot: (d) => `In the news lately, so results refresh every ${d} days`,
   normal: (d) => `Results are kept for ${d} days`,
@@ -469,8 +469,8 @@ function renderReport(job, person, opts = {}) {
       ${none ? "" : `<div class="meter"><div style="width:${Number(b.score) * 10}%"></div></div>`}
       <p>${esc(b.summary)}</p>
       ${b.sources.length ? `<ul>${b.sources.map((s) => `<li><a href="${safeUrl(s.url)}" target="_blank" rel="noreferrer">${icon("external", 13)}<span>${esc(s.title)} ${s.reliability === "unknown" ? '<span class="unv">· unverified</span>' : ""}</span></a></li>`).join("")}</ul>` : ""}
-      <div class="card-foot">${evBadge(b)}
-        <span class="researched">${b.evaluatedAt ? `Researched ${fmtDate(b.evaluatedAt)}` : ""}</span>
+      <div class="card-foot"><div class="foot-l">${evBadge(b)}
+        <span class="researched">${b.evaluatedAt ? `Researched ${fmtDate(b.evaluatedAt)}` : ""}</span></div>
         <button class="flag-btn" type="button" data-act="report-card" data-id="${esc(b.categoryId)}">${icon("flag", 13)}Report a problem</button></div>
     </article>`;
   }).join("");
