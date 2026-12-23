@@ -4,6 +4,7 @@ import { fetchProfile } from "./profile.mjs";
 import { loadPerson, savePerson, isFresh, ttlMsFor } from "./cache.mjs";
 import { getFame, FAME_REFRESH_MS } from "./fame.mjs";
 import { slugify } from "./profile.mjs";
+import { fetchArticle, excerptFor } from "./wikipedia.mjs";
 import { reserveBudget, COST_PER_CATEGORY_USD } from "./budget.mjs";
 
 // The agent. For each chosen category: search the web, then score 0-10
@@ -76,6 +77,7 @@ async function llmScore(person, category, results, profile) {
       messages: [{ role: "user", content:
         `${task}\nToday's date is ${today}.${facts ? ` Verified background facts (Wikipedia/Wikidata): ${facts}.` : ""}\n` +
         `Use the evidence below. Rules:\n` +
+        `- The first source, if it is Wikipedia, is the person's encyclopedia article (excerpted paragraphs, section names in brackets): treat it as the main background source and use web results to add recent detail.\n` +
         `- RECENCY: weigh recent evidence far above old evidence. If a source describes a past state of affairs that later changed ` +
         `(e.g. someone "moving toward" a party they have long since joined), score their CURRENT situation, using the verified background facts to place old sources in time. ` +
         `Never describe a person as they were years ago as if it were current.\n` +
@@ -99,7 +101,7 @@ async function llmScore(person, category, results, profile) {
   return { score: Math.max(0, Math.min(10, n)), summary: String(parsed.summary || ""), used };
 }
 
-export async function evaluateCategory(person, categoryId, profile = null) {
+export async function evaluateCategory(person, categoryId, profile = null, article = null) {
   const category = categoryById(categoryId);
   if (!category) throw new Error(`unknown category: ${categoryId}`);
   const seen = new Set();
@@ -113,7 +115,9 @@ export async function evaluateCategory(person, categoryId, profile = null) {
   };
   await run(Boolean(category.recent));
   if (category.recent && filterSources(results).length < 3) await run(false); // thin recent coverage: widen
-  const top = filterSources(results);
+  // Wikipedia first: its excerpt goes ahead of the web results (and isn't cut by the 6-source cap).
+  const wiki = process.env.ANTHROPIC_API_KEY ? excerptFor(article, category.keywords || []) : null; // without Claude to read it, an excerpt is useless
+  const top = [...(wiki ? [wiki] : []), ...filterSources(results)];
   const llm = await llmScore(person, category, top, profile).catch((e) => {
     console.error(`LLM scoring failed for ${category.id}:`, e.message);
     return null;
@@ -136,7 +140,7 @@ export async function evaluateCategory(person, categoryId, profile = null) {
 }
 
 // Bump when scoring logic changes so older cached entries are re-researched on demand.
-export const SCORING_VERSION = 2;
+export const SCORING_VERSION = 3;
 const REFRESH_MIN_AGE_MS = 24 * 3600 * 1000; // a refresh can't redo work from the last 24h
 
 export async function runEvaluation(job, save) {
@@ -168,11 +172,12 @@ export async function runEvaluation(job, save) {
       breakdown: cachedBreakdown(job, record),
       error: "Daily research budget reached. Cached results shown; try again tomorrow." };
   }
+  const article = missing.length ? await fetchArticle(record.profile).catch(() => null) : null;
   const breakdown = [];
   for (const { categoryId, weight } of job.categories) {
     let entry = record.categories[categoryId];
     if (stale(entry)) {
-      entry = { ...(await evaluateCategory(record.person, categoryId, record.profile)),
+      entry = { ...(await evaluateCategory(record.person, categoryId, record.profile, article)),
         evaluatedAt: new Date().toISOString(), v: SCORING_VERSION };
       record.categories[categoryId] = entry;
       await savePerson(record); // persist as we go; partial progress is kept

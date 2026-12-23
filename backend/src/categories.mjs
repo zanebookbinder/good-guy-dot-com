@@ -32,10 +32,26 @@ export const CATEGORIES = [
 const ICONS = { fans: "heart", staff: "users", charity: "gift", honesty: "shield", humility: "sprout", humor: "smile",
   family: "home", "work-ethic": "briefcase", environment: "leaf", "legal-trouble": "scale", scandals: "alert" };
 for (const c of CATEGORIES) c.icon = ICONS[c.id];
+// Words that make a Wikipedia paragraph relevant to a category.
+const KEYWORDS = {
+  fans: ["fan", "autograph", "supporters", "admirers"],
+  staff: ["crew", "assistant", "employee", "staff", "workers", "colleague", "co-star", "coworker", "harass", "abuse"],
+  charity: ["charity", "charitable", "philanthrop", "donat", "foundation", "volunteer", "fundrais", "humanitarian", "nonprofit"],
+  honesty: ["lied", "lie ", "false", "apolog", "fraud", "perjur", "misleading", "deceiv", "plagiar", "admitted", "cheat"],
+  humility: ["humble", "modest", "arrogan", "ego", "credited", "gracious", "criticized for"],
+  humor: ["comed", "humor", "humour", "joke", "parody", "satire", "funny", "sketch"],
+  family: ["married", "wife", "husband", "divorce", "children", "daughter", "son ", "family", "parents", "brother", "sister", "relationship"],
+  "work-ethic": ["work ethic", "training", "preparation", "dedicat", "discipline", "career", "workout", "perfectionist"],
+  environment: ["climate", "environment", "emission", "renewable", "conservation", "private jet", "sustainab", "fossil", "carbon"],
+  "legal-trouble": ["lawsuit", "sued", "convict", "indict", "arrest", "charged", "trial", "settle", "court", "investigat", "plea", "sentence", "allegation", "prosecut", "judge"],
+  scandals: ["controvers", "scandal", "allegation", "accus", "backlash", "criticis", "criticiz", "apolog", "cancel", "misconduct", "outrage", "boycott"],
+};
+for (const c of CATEGORIES) c.keywords = KEYWORDS[c.id];
 
 CATEGORIES.splice(CATEGORIES.findIndex((c) => c.id === "legal-trouble"), 0, {
   id: "career-impact", group: "Career", icon: "globe", label: "Positive career impact",
   blurb: "Does their work help the world? Philanthropist good, oil baron bad, athlete or actor neutral",
+  keywords: ["career", "company", "business", "industry", "founded", "ceo", "philanthrop", "foundation", "charity", "pollut", "oil", "fossil", "tobacco", "workers", "controvers", "lawsuit"],
   rubric: "Score the net impact on society of their career, industry and business conduct. Work that clearly harms people or the planet " +
     "(e.g. fossil fuels, predatory lending, tobacco, arms dealing) scores low; ordinary neutral work (most athletes, actors, executives) scores around 5; " +
     "work that clearly helps others (e.g. philanthropy, medicine, public service, humanitarian work) scores high.",
@@ -50,6 +66,7 @@ const align = (id, label, blurb, topic, opposite, extra = {}) => ({
   rubric: `Rate 0-10 how closely ${"{name}"}'s publicly known stance matches this position: "${label}" (${blurb}). ` +
     `10 = clearly holds this position, 5 = mixed or moderate, 0 = clearly holds the opposite position. ` +
     `Judge where they stand NOW. A position they held long ago and have since abandoned counts as evidence against, not for.`,
+  keywords: [...topic.split(" "), "politic", "party", "campaign", "endorse", "election", "donat"].filter((w) => w.length > 3),
   queries: [`{name} ${topic} views`, `{name} said ${topic}`, `{name} supports opposes ${topic}`],
 });
 CATEGORIES.push(
