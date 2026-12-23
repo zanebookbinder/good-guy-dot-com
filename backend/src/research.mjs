@@ -1,6 +1,6 @@
 import { categoryById } from "./categories.mjs";
 import { filterSources } from "./sources.mjs";
-import { fetchProfile } from "./profile.mjs";
+import { fetchProfile, PROFILE_VERSION } from "./profile.mjs";
 import { loadPerson, savePerson, isFresh, ttlMsFor } from "./cache.mjs";
 import { getFame, FAME_REFRESH_MS } from "./fame.mjs";
 import { slugify } from "./profile.mjs";
@@ -153,9 +153,9 @@ export async function runEvaluation(job, save) {
       { person: profile?.name || job.person, profile, categories: {} };
     if (!record.profile) record.profile = profile;
   }
-  if (!record.profile) {
-    record.profile = await fetchProfile(job.person).catch(() => null);
-    if (record.profile) record.person = record.profile.name;
+  if (!record.profile || record.profile.v !== PROFILE_VERSION) { // missing or derived by older logic
+    const fresh = await fetchProfile(job.person).catch(() => null);
+    if (fresh) { record.profile = fresh; record.person = fresh.name; }
   }
   if (!record.fame || Date.now() - new Date(record.fame.checkedAt).getTime() > FAME_REFRESH_MS) {
     record.fame = await getFame(record.profile).catch(() => record.fame || null);

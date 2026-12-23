@@ -298,21 +298,27 @@ function attachAutocomplete(input, list) {
     list.hidden = !matches.length;
     for (const li of list.children) li.addEventListener("mousedown", () => { input.value = li.dataset.name; list.hidden = true; });
   };
-  // The pre-generated list misses people, so top it up from Wikipedia's title search.
+  // The pre-generated list misses people, so top it up from Wikipedia's title search, keeping only
+  // humans (Wikidata "instance of: human"), so campaigns, books and cities never show up.
   const topUp = (q, have) => {
     clearTimeout(timer);
     const my = ++seq;
     timer = setTimeout(async () => {
       try {
-        const url = "https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=prefixsearch&gpslimit=8&prop=description&gpssearch=" + encodeURIComponent(q);
-        const pages = Object.values((await (await fetch(url)).json()).query?.pages || {}).sort((x, y) => x.index - y.index);
+        const w = await (await fetch("https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=prefixsearch&gpslimit=15&prop=description|pageprops&ppprop=wikibase_item&gpssearch=" + encodeURIComponent(q))).json();
+        const pages = Object.values(w.query?.pages || {}).sort((x, y) => x.index - y.index).filter((p) => p.pageprops?.wikibase_item);
+        if (!pages.length || my !== seq) return;
+        const ids = pages.map((p) => "wd:" + p.pageprops.wikibase_item).join(" ");
+        const sparql = `SELECT ?i WHERE { VALUES ?i { ${ids} } ?i wdt:P31 wd:Q5 }`;
+        const r = await (await fetch("https://query.wikidata.org/sparql?format=json&query=" + encodeURIComponent(sparql))).json();
+        const human = new Set(r.results.bindings.map((b) => b.i.value.split("/").pop()));
         if (my !== seq || input.value.trim().toLowerCase() !== q) return; // stale
         const names = new Set(have.map((c) => c.name.toLowerCase()));
-        const extra = pages.filter((p) => !names.has(p.title.toLowerCase()) && p.description && !/disambiguation/i.test(p.description))
-          .map((p) => ({ name: p.title, profession: p.description }));
+        const extra = pages.filter((p) => human.has(p.pageprops.wikibase_item) && !names.has(p.title.toLowerCase()))
+          .map((p) => ({ name: p.title, profession: p.description || "" }));
         if (extra.length) render([...have, ...extra].slice(0, 8));
-      } catch { /* offline: local list only */ }
-    }, 200);
+      } catch { /* offline or rate limited: local list only */ }
+    }, 250);
   };
   input.addEventListener("input", () => {
     const q = input.value.trim().toLowerCase();
@@ -420,7 +426,7 @@ function factChips(p) {
   if (p.country) f.push(["globe", p.country]);
   if (p.family?.spouse?.length) f.push(["ring", `Married to ${p.family.spouse.join(", ")}`]);
   if (p.family?.children?.length) f.push(["baby", `${p.family.children.length} kid${p.family.children.length > 1 ? "s" : ""}`]);
-  if (p.roles?.length) f.push(["star", p.roles.join(", ")]);
+  if (p.roles?.length) f.push(["star", p.roles.slice(0, 2).join(", ")]);
   return f.map(([i, t]) => `<span class="fact">${icon(i, 15)}${esc(t)}</span>`).join("") +
     (p.wikipediaUrl ? `<a class="fact" href="${safeUrl(p.wikipediaUrl)}" target="_blank" rel="noreferrer">${icon("external", 14)}Wikipedia</a>` : "");
 }
