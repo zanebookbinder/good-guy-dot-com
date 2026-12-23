@@ -153,3 +153,5 @@ a.fact { color: var(--ink); text-decoration: none; } a.fact:hover { background: 
 .shell.collapsed .hist .name, .shell.collapsed .hist .mini, .shell.collapsed .hist .del { display: none; }
 .shell.collapsed .hist { justify-content: center; padding: 6px 0; }
 @media (max-width: 860px) { .shell.collapsed { grid-template-columns: 1fr; } .shell.collapsed #history { display: none; } .pick-grid { grid-template-columns: 1fr; } }
+.pick-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
+@media (max-width: 860px) { .pick-head { flex-direction: column; } }

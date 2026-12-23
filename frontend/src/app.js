@@ -126,7 +126,7 @@ function renderPick() {
   $("#chosen-count").textContent = `${chosen.length}/${MAX_PICKS}`;
   $("#cap-note").hidden = chosen.length < MAX_PICKS;
   $("#chosen-empty").hidden = chosen.length > 0;
-  $("#done").disabled = chosen.length === 0;
+  document.querySelectorAll(".next-rank").forEach((b) => { b.disabled = chosen.length === 0; });
 }
 function openPick(note) {
   chosen = [...prefs];
@@ -143,11 +143,12 @@ document.addEventListener("click", (e) => {
   prefs = [...chosen]; store.set("gg.prefs", prefs); // autosave on every change
   renderPick();
 });
-$("#done").addEventListener("click", () => {
+const goRank = () => {
   if (!chosen.length) return;
   renderRanking();
   show("order");
-});
+};
+document.querySelectorAll(".next-rank").forEach((b) => b.addEventListener("click", goRank));
 
 // ---------- priorities: rank ----------
 function renderRanking() {
@@ -192,11 +193,12 @@ $("#ranking").addEventListener("drop", (e) => {
 });
 $("#ranking").addEventListener("dragend", () => { dragId = null; renderRanking(); });
 $("#back-pick").addEventListener("click", () => openPick());
-$("#save-order").addEventListener("click", () => {
+const saveOrder = () => {
   store.set("gg.prefs", prefs);
   refreshPrefsButton();
   if (pendingPerson) { const p = pendingPerson; pendingPerson = null; search(p); } else showHome();
-});
+};
+document.querySelectorAll(".save-order").forEach((b) => b.addEventListener("click", saveOrder));
 $("#edit-prefs").addEventListener("click", () => openPick());
 
 // ---------- home ----------

@@ -34,9 +34,10 @@
       <section id="welcome" hidden></section>
 
       <section id="pick" hidden>
-        <div class="section-head">
-          <h1>What do you judge people on?</h1>
-          <p class="muted" id="pick-note">Click attributes on the left to add them to what matters to you (up to 8).</p>
+        <div class="section-head pick-head">
+          <div><h1>What do you judge people on?</h1>
+          <p class="muted" id="pick-note">Click attributes on the left to add them to what matters to you (up to 8).</p></div>
+          <button class="btn primary next-rank" type="button">Next: rank them</button>
         </div>
         <div class="pick-grid">
           <div class="col"><h2>All attributes</h2><ul id="available" class="opts"></ul></div>
@@ -46,16 +47,17 @@
             <p id="chosen-empty" class="muted small">Nothing yet. Pick a few from the left.</p>
           </div>
         </div>
-        <div class="actions"><button id="done" class="btn primary big" type="button">Next: rank them</button></div>
+        <div class="actions"><button class="btn primary big next-rank" type="button">Next: rank them</button></div>
       </section>
 
       <section id="order" hidden>
-        <div class="section-head center">
-          <h1>Rank what matters most</h1>
-          <p class="muted">Drag to reorder. Top is most important, bottom is least. Saved automatically.</p>
+        <div class="section-head pick-head">
+          <div><h1>Rank what matters most</h1>
+          <p class="muted">Drag to reorder. Top is most important, bottom is least. Saved automatically.</p></div>
+          <button class="btn primary save-order" type="button">Save priorities</button>
         </div>
         <ol id="ranking"></ol>
-        <div class="actions center"><button id="back-pick" class="btn ghost" type="button">Back</button><button id="save-order" class="btn primary big" type="button">Save priorities</button></div>
+        <div class="actions center"><button id="back-pick" class="btn ghost" type="button">Back</button><button class="btn primary big save-order" type="button">Save priorities</button></div>
       </section>
 
       <section id="report" hidden></section>
